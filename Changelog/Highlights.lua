@@ -1,22 +1,24 @@
 local _, namespace = ...
 
 namespace.ChangelogHighlights = {
-    Unreleased = {
+    ["12.1.7-18"] = {
         {
             title = "Faster, confirmed group moves",
-            body = "Apply now advances as each move is confirmed, including bench groups."
-                .. " It stops if a move cannot be confirmed and checks the final player order.",
+            body = "Apply advances when WoW confirms each move. It stops if a move fails and checks the final order before reporting success.",
             emphasis = "featured",
         },
         {
-            title = "Fewer inspections",
-            body = "RGM uses assigned roles and class rules when they are enough to identify a role."
-                .. " Cached specs survive reloads, with slower background refreshes for uncertain roles.",
+            title = "Split before entering the raid",
+            body = "Set your raid difficulty before you split: Mythic uses the first four groups; Normal and Heroic use six."
+                .. " Inside Mythic Flexible, both Split buttons use five groups.",
         },
         {
-            title = "Save assistant choices from Guild rows",
-            body = "Middle-click members in the Guild or Roster tab to save who should be assistant."
-                .. " Those choices are applied when you lead the raid; live assistant changes remain separate.",
+            title = "Fewer inspections",
+            body = "RGM skips inspections when class and assigned role are enough. Reloading keeps known specs, so new members and spec changes get checked first.",
+        },
+        {
+            title = "Choose assistants from the Guild tab",
+            body = "Middle-click a guild member to mark or unmark them for automatic promotion. If you lead the raid, their assistant status updates immediately.",
         },
     },
 }

@@ -3,7 +3,7 @@
 ## IconTexture: Interface\Icons\Achievement_General_StayClassy
 ## Notes: Organize and apply raid group layouts
 ## Author: Yvairel
-## Version: 12.1.5-17
+## Version: 12.1.7-18
 ## SavedVariables: RaidGroupManagerDB
 
 # Libraries

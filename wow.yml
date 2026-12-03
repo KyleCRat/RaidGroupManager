@@ -41,8 +41,6 @@ globals:
         any: true
     GetNormalizedRealmName:
         any: true
-    GetNumClasses:
-        any: true
     GetNumGroupMembers:
         any: true
     GetNumGuildMembers:

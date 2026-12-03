@@ -26,11 +26,11 @@ local CLASS_TOKEN_FROM_NAME = {
 local CLASS_NAMES = {}
 local CLASS_ID_BY_TOKEN = {}
 
-for i = 1, GetNumClasses() do
-    local name, token, classID = GetClassInfo(i)
+for _, classID in ipairs(C_SpecializationInfo.GetAllClassIDs()) do
+    local name, token = GetClassInfo(classID)
     if token then
         CLASS_NAMES[token] = name
-        CLASS_ID_BY_TOKEN[token] = classID or i
+        CLASS_ID_BY_TOKEN[token] = classID
     end
 end
 

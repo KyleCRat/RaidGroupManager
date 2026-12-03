@@ -1,4 +1,4 @@
-## Interface: 120100, 120105
+## Interface: 120107
 ## Title: Raid Group Manager
 ## IconTexture: Interface\Icons\Achievement_General_StayClassy
 ## Notes: Organize and apply raid group layouts

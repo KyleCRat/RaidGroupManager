@@ -33,6 +33,7 @@ A World of Warcraft addon for organizing and applying raid group layouts. Design
 - **Split Odd/Even**: Distribute players across odd and even active raid groups
 - **Split Halves**: Pack players into two contiguous active group blocks
 - Players in bench groups stay benched when splitting
+- Outside an instance, both splits follow the selected Raid Difficulty: groups 1-4 for Mythic or 1-6 for Normal and Heroic. Entering a Mythic Flexible raid activates group 5.
 - Role-balanced: each side gets equal tanks, healers, melee, and ranged
 - Class-paired: duplicate classes land at matching positions on each side
 - Deterministic: same roster always produces the same split

@@ -9,6 +9,7 @@
 
 ### Changed
 - Updated for WoW Retail 12.1.7
+- Both Split buttons now use the selected raid difficulty outside an instance, keeping groups 5-8 benched on Mythic and groups 7-8 on Normal or Heroic
 - Reduced inspections by resolving certain roles directly from class and assigned role, with slow cached-spec refreshes after reloads and faster checks for new members, spec changes, or longer logouts
 - Reduced repeated roster and role lookups when refreshing group slots and resolving layouts
 - Apply advances on confirmed moves with at least 50 ms between requests, replacing the fixed delay after each roster update

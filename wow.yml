@@ -45,6 +45,8 @@ globals:
         any: true
     GetNumGuildMembers:
         any: true
+    GetRaidDifficultyID:
+        any: true
     GetRaidRosterInfo:
         any: true
     GetServerTime:

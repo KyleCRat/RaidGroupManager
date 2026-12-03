@@ -17,7 +17,8 @@ local DIFFICULTY_ACTIVE_SUBGROUPS = {
 }
 
 function addon:GetActiveRaidSubgroupCount()
-    local _, _, difficultyID = GetInstanceInfo()
+    local _, instanceType, difficultyID = GetInstanceInfo()
+    if instanceType == "none" then difficultyID = GetRaidDifficultyID() end
 
     return DIFFICULTY_ACTIVE_SUBGROUPS[difficultyID] or DEFAULT_ACTIVE_SUBGROUPS
 end

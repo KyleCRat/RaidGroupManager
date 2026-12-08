@@ -65,7 +65,7 @@ Four browsing modes via tab bar:
 - Built-in import popup includes the Wowutils roster export steps and a copyable URL
 
 ### Group Management
-- Invite assigned group members or imported roster characters from the button bar
+- Invite assigned group members or imported roster characters from the button bar or with `/rgm invite`
 - Skips known-offline characters using group, guild, and friend status data
 - Automatically converts parties to raids when needed, including starter invites when you are solo
 - Promotes saved assistant choices during invite flows when you are raid leader
@@ -111,6 +111,9 @@ Four browsing modes via tab bar:
 | `/rgm` | Toggle the main window |
 | `/rgm apply <name>` | Apply a saved layout by name |
 | `/rgm presets` | Re-add preset layouts to your list |
+| `/rgm invite`, `/rgm inv` | Open the Invite popup |
+| `/rgm invite roster`, `/rgm inv r` | Invite characters from your imported roster |
+| `/rgm invite members`, `/rgm inv m` | Invite players assigned to the grid |
 | `/rgm disband`, `/rgm d` | Confirm and disband the current raid |
 | `/rgm changelog` | Show RGM update highlights and release notes |
 | `/changelog` | Browse notes from all participating addons |

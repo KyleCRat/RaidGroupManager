@@ -178,7 +178,7 @@ function addon:ReopenAfterEncounter()
 end
 
 function addon:SlashCommand(input)
-    local cmd = self:GetArgs(input, 1)
+    local cmd, argument, extra = self:GetArgs(input, 3)
 
     if not cmd or cmd == "" then
         self:ToggleMainFrame()
@@ -187,7 +187,7 @@ function addon:SlashCommand(input)
     end
 
     if cmd == "apply" then
-        local _, layoutName = self:GetArgs(input, 2, nil, cmd)
+        local layoutName = argument
         if not layoutName or layoutName == "" then
             self:Print("Usage: /rgm apply <layout name>")
 
@@ -213,6 +213,12 @@ function addon:SlashCommand(input)
     if cmd == "presets" then
         self:InstallPresetLayouts(true)
         self:RefreshLayoutList()
+
+        return
+    end
+
+    if cmd == "invite" or cmd == "inv" then
+        self:HandleInviteCommand(argument, extra)
 
         return
     end
@@ -245,6 +251,13 @@ function addon:SlashCommand(input)
         self:Print("  /rgm - Toggle the main window")
         self:Print("  /rgm apply <name> - Apply a saved layout")
         self:Print("  /rgm presets - Add preset layouts to your list")
+        self:Print("  /rgm invite or /rgm inv - Open the Invite popup")
+        self:Print(
+            "  /rgm invite roster or /rgm inv r - Invite the imported roster"
+        )
+        self:Print(
+            "  /rgm invite members or /rgm inv m - Invite assigned members"
+        )
         self:Print("  /rgm disband or /rgm d - Disband the raid")
         self:Print("  /rgm changelog - Show update notes")
         self:Print("  /rgm debug - Toggle debug messages")
@@ -608,9 +621,12 @@ end
 
 function addon:GetSlotText(slotIndex)
     local slot = self.slots[slotIndex]
-    if not slot then return "" end
+    if slot then return slot.playerName or "" end
 
-    return slot.playerName or ""
+    -- The window creates its slots on first open, but invites can run earlier.
+    local state = self.db.profile.gridState
+
+    return state and state[slotIndex] or ""
 end
 
 function addon:SetSlotText(slotIndex, text)

@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Open the Invite popup with `/rgm invite` or `/rgm inv`. Use `/rgm inv r` to invite your imported roster or `/rgm inv m` to invite players assigned to the grid.
+
 ## [12.1.7-18] - 2026-12-02
 
 ### Added

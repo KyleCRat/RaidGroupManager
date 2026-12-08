@@ -557,24 +557,25 @@ function addon:InviteNamesToGroup(names, sourceLabel)
     FinishInviteFlow()
 end
 
+local function InviteAssignedMembers()
+    addon:InviteNamesToGroup(
+        addon:GetAssignedInviteNames(),
+        "assigned group members"
+    )
+end
+
+local function InviteRosterCharacters()
+    addon:InviteNamesToGroup(addon:GetRosterInviteNames(), "roster characters")
+end
+
 StaticPopupDialogs["RGM_INVITE_TO_GROUP"] = {
     text = "Invite assigned group members or roster characters?",
     button1 = "Assigned Members",
     button2 = "Roster Characters",
     button3 = CANCEL,
     selectCallbackByIndex = true,
-    OnButton1 = function()
-        addon:InviteNamesToGroup(
-            addon:GetAssignedInviteNames(),
-            "assigned group members"
-        )
-    end,
-    OnButton2 = function()
-        addon:InviteNamesToGroup(
-            addon:GetRosterInviteNames(),
-            "roster characters"
-        )
-    end,
+    OnButton1 = InviteAssignedMembers,
+    OnButton2 = InviteRosterCharacters,
     OnButton3 = function() end,
     timeout = 0,
     whileDead = true,
@@ -584,4 +585,26 @@ StaticPopupDialogs["RGM_INVITE_TO_GROUP"] = {
 
 function addon:ShowInviteToGroupPopup()
     StaticPopup_Show("RGM_INVITE_TO_GROUP")
+end
+
+local inviteActions = {
+    roster = InviteRosterCharacters,
+    r = InviteRosterCharacters,
+    members = InviteAssignedMembers,
+    m = InviteAssignedMembers,
+}
+
+function addon:HandleInviteCommand(source, extra)
+    if not source then
+        self:ShowInviteToGroupPopup()
+
+        return
+    end
+
+    local invite = inviteActions[source:lower()]
+    if invite and not extra then
+        invite()
+    else
+        self:Print("Use /rgm invite alone, or add roster (r) or members (m).")
+    end
 end

@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [12.1.7-19] - 2026-12-07
 
 ### Added
 
@@ -24,9 +24,3 @@
 - Role detection works with deprecated WoW APIs disabled. When live information is restricted or inconclusive, splitting uses imported roster roles and classes before guessing, including before invites.
 - Group slots pick up class colors when a member's details arrive late or they join during Apply. Raid tab role icons update when an inspection identifies a different role.
 - Inspections no longer overlap or bypass retry limits. Offline and unavailable players do not use up retries, and story-mode followers without class information can appear in group slots without errors or inspection attempts.
-
-## [12.1.5-17] - 2026-10-21
-
-### Fixed
-- Fixed saved assistants not being promoted when a raid forms, leadership is passed to you, or marked members join outside RGM's invite flow
-- Fixed assistant controls relying on WoW's deprecated API fallbacks

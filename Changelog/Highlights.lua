@@ -1,6 +1,13 @@
 local _, namespace = ...
 
 namespace.ChangelogHighlights = {
+    ["12.1.7-19"] = {
+        {
+            title = "Invite from chat",
+            body = "Use /rgm inv r to invite your imported roster or /rgm inv m to invite players from your grid, even before you open the RGM window.",
+            emphasis = "featured",
+        },
+    },
     ["12.1.7-18"] = {
         {
             title = "Faster, confirmed group moves",

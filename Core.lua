@@ -83,17 +83,20 @@ function addon:OnInitialize()
     self.slots = {}
     self.autoSave = false
     self.debugMode = self.db.profile.debugMode
-    self:RefreshImportedRoster()
     self.RoleDetection:Initialize()
 
     self:InitializeLayoutState()
     self:InstallPresetLayouts()
     self:RegisterChatCommand("rgm", "SlashCommand")
     self:SetupMinimapButton()
-    self:InitializeChangelog()
 end
 
 function addon:OnEnable()
+    -- ADDON_LOADED can precede the player's realm on a fresh login.
+    -- Both the repair picker and the imported roster need that realm.
+    self:InitializeChangelog()
+    self:RefreshImportedRoster()
+
     self:RegisterEvent("GROUP_ROSTER_UPDATE", "OnRosterUpdate")
     self:RegisterEvent("UNIT_CONNECTION", "OnRosterUpdate")
     self:RegisterEvent("UNIT_NAME_UPDATE", "OnUnitNameUpdate")
@@ -218,12 +221,6 @@ function addon:SlashCommand(input)
         return
     end
 
-    if cmd == "changelog" then
-        self:ShowChangelog()
-
-        return
-    end
-
     if cmd == "debug" then
         self.debugMode = not self.debugMode
         self.db.profile.debugMode = self.debugMode
@@ -248,7 +245,7 @@ function addon:SlashCommand(input)
             "  /rgm invite members or /rgm inv m - Invite assigned members"
         )
         self:Print("  /rgm disband or /rgm d - Disband the raid")
-        self:Print("  /rgm changelog - Show update notes")
+        self:Print("  /changelog - Open the shared addon changelog")
         self:Print("  /rgm debug - Toggle debug messages")
         self:Print("  /rgm help - Show this help")
 
@@ -295,14 +292,26 @@ local playerRealm
 local realmNames
 
 function addon:GetPlayerRealm()
-    if not playerRealm or playerRealm == "" then
-        playerRealm = GetNormalizedRealmName()
+    if playerRealm then return playerRealm end
+
+    local realm = GetNormalizedRealmName()
+    if not realm or realm == "" then
+        -- Use the display name until WoW returns its normalized spelling.
+        -- Do not cache a fallback or call NormalizeRealm from its own setup.
+        local displayName = GetRealmName()
+        if not displayName or displayName == "" then return nil end
+
+        return (displayName:gsub("%s+", ""))
     end
+
+    playerRealm = realm
 
     return playerRealm
 end
 
 local function RegisterRealm(spelling)
+    if not spelling or spelling == "" then return end
+
     local normalized = spelling:gsub("%s+", "")
     local key = C_Intl.ToLower(normalized) or normalized:lower()
     realmNames[normalized] = normalized
@@ -363,7 +372,7 @@ function addon:NormalizeName(name, realm)
         if name == "" or not realm then return nil end
     else
         realm = self:NormalizeRealm(realm) or self:GetPlayerRealm()
-        if realm == "" then return nil end
+        if not realm or realm == "" then return nil end
     end
 
     if not name:match("^[A-Z][a-z]*$") then
@@ -708,9 +717,13 @@ end
 -- Shared layouts saved before realms were required have no owner realm.
 -- Keep those labels visible for replacement, never infer one from the viewer.
 function addon:IsUnqualifiedName(text)
-    return text ~= ""
-        and text:sub(1, 1) ~= TEMPLATE_PREFIX
-        and not text:find("-", 1, true)
+    if type(text) ~= "string" or text == "" or text:find("-", 1, true) then
+        return false
+    end
+
+    text = strtrim(text)
+
+    return text ~= "" and text:sub(1, 1) ~= TEMPLATE_PREFIX
 end
 
 local function ReadSavedSlot(text)
@@ -801,7 +814,7 @@ function addon:CheckGridRealms(silent)
                 self:Print(
                     "Missing realm for "
                         .. text
-                        .. ". Replace names marked (?) with Name-Realm or drag players onto those slots."
+                        .. ". Use /changelog and select Raid Group Manager to repair all layouts, or drag players onto the (?) slots."
                 )
             end
 
@@ -871,6 +884,90 @@ function addon:RestoreGridState()
     end
 
     self:RefreshLayoutHeader()
+end
+
+local function HasMissingRealm(slots)
+    if type(slots) ~= "table" then return false end
+
+    for i = 1, 40 do
+        if addon:IsUnqualifiedName(slots[i]) then return true end
+    end
+
+    return false
+end
+
+function addon:HasMissingLayoutRealms()
+    local profile = self.db.profile
+    if self.mainFrame then
+        if not self:CheckGridRealms(true) then return true end
+    elseif HasMissingRealm(profile.gridState) then
+        return true
+    end
+
+    for _, layout in ipairs(profile.layouts) do
+        if HasMissingRealm(layout.slots) then return true end
+    end
+
+    return false
+end
+
+local function AddMissingRealms(slots, realm)
+    if type(slots) ~= "table" then return false end
+
+    local changed = false
+    for i = 1, 40 do
+        local name = slots[i]
+        if addon:IsUnqualifiedName(name) then
+            slots[i] = addon:NormalizeName(name, realm)
+            changed = true
+        end
+    end
+
+    return changed
+end
+
+-- Only the changelog button supplies the realm for old shared layouts.
+function addon:RepairLayoutRealms(realm)
+    realm = self:NormalizeRealm(realm)
+    if not realm then return false end
+
+    local profile = self.db.profile
+    local updated = 0
+    for _, layout in ipairs(profile.layouts) do
+        if AddMissingRealms(layout.slots, realm) then updated = updated + 1 end
+    end
+
+    -- The board can differ from the selected layout, even with auto-save on.
+    -- Keep edits in place and never save the board over that layout here.
+    local grid = self.mainFrame and self:GetGridState() or profile.gridState
+    local boardChanged = AddMissingRealms(grid, realm)
+    if boardChanged and self.mainFrame then
+        profile.gridState = grid
+        self:RestoreGridState()
+
+        local roster = self:GetGroupDisplayRoster()
+        self:RefreshAllSlots(roster)
+        self:RefreshUnassigned(roster)
+
+        if self.exportFrame and self.exportFrame:IsShown() then
+            self:UpdateExportText()
+        end
+    end
+
+    if updated == 0 and not boardChanged then return false end
+
+    local targets = {}
+    if updated > 0 then
+        targets[1] = updated == 1 and "1 saved layout"
+            or updated .. " saved layouts"
+    end
+    if boardChanged then targets[#targets + 1] = "the current board" end
+
+    self:Print(
+        "Added " .. realm .. " to " .. table.concat(targets, " and ") .. "."
+    )
+
+    return true
 end
 
 function addon:IsGridEmpty()

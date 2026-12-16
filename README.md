@@ -29,8 +29,16 @@ A World of Warcraft addon for organizing and applying raid group layouts. Design
 - Selected layouts persist across reloads, with an optional Auto-save mode for grid changes
 - Import/export layouts in multiple formats: paired columns, horizontal, vertical, or encoded strings
 - Layouts and exports keep each player's realm across characters. When importing a layout, RGM shows which realm it will use for any names missing one.
-- Older saved slots marked `(?)` have no recorded realm. Drag the correct player onto each marked slot before saving, exporting, applying, or inviting from the grid.
+- Resolve older slots marked `(?)` before saving, exporting, applying, or inviting from the grid. You can drag the correct player onto each slot or [repair missing realms](#repair-missing-realms) together.
 - Preset layouts included for common mythic and heroic compositions
+
+### Repair Missing Realms
+
+Open `/changelog` and select **Raid Group Manager**, or go to **Settings > AddOns > Raid Group Manager**. Names marked `(?)` are missing a realm. Choose the realm of the character you used to create the layouts. You can type part of the realm name and click a match or use the arrow keys and Enter. If you created the layouts on Stormrage and are now playing on Illidan, choose **Stormrage** and click **Repair All Layouts**.
+
+Your current realm is first and selected by default. Realms where you've used RGM on other characters come next. The rest are alphabetical, combining a bundled list for your region with WoW's suggestions and realms found in RGM's saved data. Selecting a realm alone leaves your layouts unchanged.
+
+The button fills every missing realm in this profile's saved layouts and current board. Players who already have a realm keep it. If the missing names span several realms, drag the right players onto the marked slots individually instead.
 
 ### Smart Group Splitting
 - **Split Odd/Even**: Distribute players across odd and even active raid groups
@@ -103,8 +111,8 @@ Four browsing modes via tab bar:
 - Scale-aware pixel snapping for consistent grid spacing and interface borders
 
 ### Update Notes
-- Read update highlights and full release notes in **Settings > AddOns > Raid Group Manager** or with `/rgm changelog`
-- Use `/changelog` to browse notes from all addons using the shared changelog window
+- Use `/changelog` and select **Raid Group Manager** to read its notes alongside other addons, even after dismissing an update
+- The same notes and layout repair controls are available in **Settings > AddOns > Raid Group Manager**
 - Read status and the **Show changelog for Raid Group Manager on login** preference are shared across all characters, independently of layouts and profiles
 - Turn off automatic notices in the changelog window or Settings; manual browsing remains available
 
@@ -119,7 +127,6 @@ Four browsing modes via tab bar:
 | `/rgm invite roster`, `/rgm inv r` | Invite characters from your imported roster |
 | `/rgm invite members`, `/rgm inv m` | Invite players assigned to the grid |
 | `/rgm disband`, `/rgm d` | Confirm and disband the current raid |
-| `/rgm changelog` | Show RGM update highlights and release notes |
 | `/changelog` | Browse notes from all participating addons |
 | `/rgm debug` | Toggle debug messages |
 | `/rgm help` | Show command help |

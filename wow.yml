@@ -39,6 +39,8 @@ globals:
         any: true
     GetClassInfo:
         any: true
+    GetCurrentRegionName:
+        any: true
     GetCursorPosition:
         any: true
     GetGuildRosterInfo:
@@ -54,6 +56,8 @@ globals:
     GetRaidDifficultyID:
         any: true
     GetRaidRosterInfo:
+        any: true
+    GetRealmName:
         any: true
     GetServerTime:
         any: true

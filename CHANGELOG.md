@@ -2,9 +2,21 @@
 
 ## [Unreleased]
 
+### Breaking change
+
+- Layouts now require `Name-Realm` so characters with the same name on different realms stay distinct. A slot marked `(?)` blocks saving, exporting, applying, and inviting from that board until its realm is known.
+- Open `/changelog` and select **Raid Group Manager**, or go to **Settings > AddOns > Raid Group Manager**. The realm picker lists your current realm first, then your other characters' realms, followed by the remaining realms in your region and saved data.
+- Choose the realm of the character you used to create the layouts. You can type part of its name to narrow the list. Click **Repair All Layouts** to add that realm to every name marked `(?)` in this profile's saved layouts and on the current board. If the marked players are from different realms, drag each player onto their `(?)` slot instead.
+
+### Changed
+
+- The **IMPORTANT** repair notice stays available across updates until every name in the current profile's saved layouts and board has a realm. It disappears as soon as the repair finishes.
+- The shared `/changelog` command replaces `/rgm changelog`. Select **Raid Group Manager** in the addon list to view its notes.
+
 ### Fixed
 
-- RGM now keeps each player's realm in layouts, roster imports, exports, invites, assistant choices, and spec lookups. Older layout names missing a realm show `(?)`. Drag the correct players onto those slots before saving, exporting, applying, or inviting from the grid.
+- Fixed a first-login error that could prevent RGM from appearing in `/changelog` and leave `/rgm` and role detection unavailable until a reload.
+- RGM keeps each player's realm in roster imports, exports, invites, assistant choices, and spec lookups.
 - WowUtils imports preserve escaped characters in names and realms. If you still have a shared roster from before per-character imports, reimport it on the intended character.
 
 ## [12.1.7-19] - 2026-12-07

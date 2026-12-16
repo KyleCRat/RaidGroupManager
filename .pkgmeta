@@ -12,10 +12,10 @@ externals:
         tag: 1.2.1
     Libs/LibModernSettings-1.0:
         url: https://github.com/KyleCRat/LibModernSettings.git
-        tag: 1.13.0
+        tag: 1.15.0
     Libs/LibChangelog-1.0:
         url: https://github.com/KyleCRat/LibChangelog.git
-        tag: 1.0.1
+        tag: 1.1.0
 
 ignore:
     - AGENTS.md

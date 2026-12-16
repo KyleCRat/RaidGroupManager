@@ -498,9 +498,16 @@ function addon:DoImport()
 
         if value ~= "" and not self:DecodeTemplate(value) then
             if self:IsUnqualifiedName(value) and realmHint == "" then
-                realmHint = "\nNames without a realm will use "
-                    .. self:GetPlayerRealm()
-                    .. "."
+                local realm = self:GetPlayerRealm()
+                if not realm then
+                    self:Print(
+                        "Your realm is unavailable. Try the import again after login."
+                    )
+
+                    return
+                end
+
+                realmHint = "\nNames without a realm will use " .. realm .. "."
             end
 
             local name = self:NormalizeName(value)

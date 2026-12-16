@@ -16,11 +16,12 @@ callbacks, loops, and multi-branch conditionals multiline. Short simple
 single-branch conditionals may collapse. Review logical spacing and structure
 even when formatting passes.
 
-Owned Lua is the addon root and UI directory. Explicit formatter ignores cover
-upstream libraries only; preserve their source. LibPopupSlider-1.0 is maintained
-in its own submodule, with its own style configuration and checks. Root StyLua
-also traverses it; root Selene excludes Libs because the maintained library is
-linted separately. Add only reviewed globals to each repository's wow.yml.
+Addon Lua lives in the root, UI, and Changelog directories. Do not update
+third-party embedded libraries. You may edit any library we own directly in
+its Git submodule, including LibPopupSlider, LibModernSettings, and
+LibChangelog. Follow each submodule's own style configuration and checks.
+Root StyLua also traverses these libraries. Root Selene excludes Libs.
+Add only reviewed globals to each repository's wow.yml.
 
 Before handoff, run from this root:
 
@@ -30,8 +31,8 @@ selene .
 git diff --check
 ```
 
-Run the same three checks from Libs/LibPopupSlider-1.0 when it changes, plus its
-existing Lua 5.1 tests. Apply formatting with stylua --verify . and use
+Run the same three checks and existing Lua 5.1 tests from the root of each
+owned submodule that changes. Apply formatting with stylua --verify . and use
 --respect-ignores for explicit file arguments. Require zero lint findings.
 
 Validate owned Lua with luac5.1 -p and resolve TOC/XML load paths. Do not write

@@ -320,6 +320,7 @@ local function GetSlotTooltipLines(slot)
     if addon:IsUnqualifiedName(slot.playerName) then
         return {
             "This saved name is missing its realm.",
+            "Open /changelog and select Raid Group Manager to repair all layouts.",
             "Drag the correct player here or right-click and add Name-Realm.",
         }
     end

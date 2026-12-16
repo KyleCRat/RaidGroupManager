@@ -13,6 +13,7 @@ embeds.xml
 Core.lua
 Changelog\ReleaseNotes.lua
 Changelog\Highlights.lua
+Changelog\Realms.lua
 Changelog.lua
 RaidRules.lua
 RosterLeaders.lua

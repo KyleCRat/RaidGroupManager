@@ -1,5 +1,17 @@
 local _, namespace = ...
 
+namespace.LayoutRealmNotice = {
+    title = "Saved layouts now require Name-Realm for every player",
+    body = "Names marked (?) are missing a realm. RGM needs it to tell"
+        .. " characters with the same name apart."
+        .. "\n\nOn the right, choose the realm of the character you used"
+        .. ' to create these layouts. Click "Repair All Layouts" to add'
+        .. " that realm to every name marked (?) in this profile's saved"
+        .. " layouts."
+        .. "\n\nIf the marked players are from different realms, drag"
+        .. " each player onto their (?) slot instead.",
+}
+
 namespace.ChangelogHighlights = {
     ["12.1.7-19"] = {
         {

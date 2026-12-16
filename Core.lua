@@ -55,8 +55,6 @@ addon.ASSIST_ICON_TEXTURE = "Interface\\GroupFrame\\UI-Group-AssistantIcon"
 addon.ROW_BG_ALPHA = 0.4
 addon.PANEL_BG_COLOR = { r = 0.05, g = 0.05, b = 0.05, a = 0.8 }
 
-local playerRealm = nil
-
 local defaults = {
     global = {
         changelog = { autoShow = true },
@@ -82,19 +80,10 @@ local defaults = {
 
 function addon:OnInitialize()
     self.db = LibStub("AceDB-3.0"):New("RaidGroupManagerDB", defaults, true)
-    if self.db.profile.importedRoster then
-        if
-            not self.db.char.importedRoster
-            or not next(self.db.char.importedRoster)
-        then
-            self.db.char.importedRoster = self.db.profile.importedRoster
-        end
-        self.db.profile.importedRoster = nil
-    end
-
     self.slots = {}
     self.autoSave = false
     self.debugMode = self.db.profile.debugMode
+    self:RefreshImportedRoster()
     self.RoleDetection:Initialize()
 
     self:InitializeLayoutState()
@@ -301,35 +290,94 @@ end
 -- Name handling
 --------------------------------------------------------------------------------
 
+local TEMPLATE_PREFIX = "~"
+local playerRealm
+local realmNames
+
 function addon:GetPlayerRealm()
-    if not playerRealm then playerRealm = GetNormalizedRealmName() end
+    if not playerRealm or playerRealm == "" then
+        playerRealm = GetNormalizedRealmName()
+    end
 
     return playerRealm
 end
 
+local function RegisterRealm(spelling)
+    local normalized = spelling:gsub("%s+", "")
+    local key = C_Intl.ToLower(normalized) or normalized:lower()
+    realmNames[normalized] = normalized
+    realmNames[key] = normalized
+end
+
 function addon:NormalizeRealm(realm)
-    if not realm or realm == "" then return nil end
+    if issecretvalue(realm) or type(realm) ~= "string" then return nil end
 
-    return realm:gsub("%s+", "")
+    if realm == "" then return nil end
+
+    -- Preserve Blizzard's capitalization for multiword and connected realms.
+    if not realmNames then
+        realmNames = {}
+        for _, spelling in ipairs(C_AutoComplete.GetAutoCompleteRealms()) do
+            RegisterRealm(spelling)
+        end
+
+        RegisterRealm(self:GetPlayerRealm())
+    end
+
+    if realmNames[realm] then return realmNames[realm] end
+
+    local normalized = realm:gsub("%s+", "")
+    if normalized == "" then return nil end
+
+    local key = C_Intl.ToLower(normalized) or normalized:lower()
+
+    if realmNames[key] then return realmNames[key] end
+
+    -- A realm missing from autocomplete may still have word breaks in input.
+    if normalized == key or normalized == C_Intl.ToUpper(normalized) then
+        local title = C_Intl.ToTitle(realm)
+        if title then normalized = title:gsub("%s+", "") end
+    end
+
+    return normalized
 end
 
-function addon:BuildFullName(name, realm)
-    local normalizedRealm = self:NormalizeRealm(realm)
-    if normalizedRealm then return name .. "-" .. normalizedRealm end
+-- Only new input and character-local sources can imply the player's realm.
+-- A qualified name always carries its own realm, even on that realm.
+function addon:NormalizeName(name, realm)
+    if
+        issecretvalue(name)
+        or issecretvalue(realm)
+        or type(name) ~= "string"
+    then
+        return nil
+    end
 
-    return name
+    name = strtrim(name)
+    if name == "" or name:sub(1, 1) == TEMPLATE_PREFIX then return nil end
+
+    local dash = name:find("-", 1, true)
+    if dash then
+        realm = self:NormalizeRealm(name:sub(dash + 1))
+        name = strtrim(name:sub(1, dash - 1))
+        if name == "" or not realm then return nil end
+    else
+        realm = self:NormalizeRealm(realm) or self:GetPlayerRealm()
+        if realm == "" then return nil end
+    end
+
+    if not name:match("^[A-Z][a-z]*$") then
+        name = C_Intl.ToTitle(name) or name
+    end
+
+    return name .. "-" .. realm
 end
 
--- Normalize a name: strip realm suffix if it matches the player's realm.
--- Cross-realm names keep their realm suffix.
-function addon:NormalizeName(name)
-    if not name then return nil end
-
-    local dashPos = name:find("-")
-    if not dashPos then return name end
-
-    local realm = name:sub(dashPos + 1)
-    if realm == self:GetPlayerRealm() then return name:sub(1, dashPos - 1) end
+function addon:GetDisplayName(name)
+    local dash = name:find("-", 1, true)
+    if dash and name:sub(dash + 1) == self:GetPlayerRealm() then
+        return name:sub(1, dash - 1)
+    end
 
     return name
 end
@@ -345,6 +393,25 @@ local function GetPublicAssignedRole(unit)
     return role
 end
 
+function addon:GetRaidMemberInfo(index)
+    local name, rank, subgroup, _, _, class, _, online =
+        GetRaidRosterInfo(index)
+    if issecretvalue(name) or not name then return nil end
+
+    local realm
+    if not name:find("-", 1, true) then
+        local unitName, unitRealm = UnitFullName("raid" .. index)
+        if issecretvalue(unitName) or issecretvalue(unitRealm) then
+            return nil
+        end
+        if unitName ~= name then return nil end
+
+        realm = unitRealm
+    end
+
+    return self:NormalizeName(name, realm), rank, subgroup, class, online
+end
+
 -- Build a lookup table of current raid members: normalizedName -> info
 function addon:GetRaidRoster()
     local roster = {}
@@ -352,14 +419,12 @@ function addon:GetRaidRoster()
     if not IsInRaid() then return roster end
 
     for i = 1, 40 do
-        local name, rank, subgroup, _, _, class, _, online =
-            GetRaidRosterInfo(i)
+        local name, rank, subgroup, class, online = self:GetRaidMemberInfo(i)
         if name then
-            local normalized = self:NormalizeName(name)
             local unit = "raid" .. i
-            roster[normalized] = {
+            roster[name] = {
                 name = name,
-                normalizedName = normalized,
+                normalizedName = name,
                 rank = rank,
                 class = class,
                 role = GetPublicAssignedRole(unit),
@@ -377,21 +442,19 @@ end
 local function AddLiveUnitToRoster(roster, unit)
     if not UnitExists(unit) then return end
 
-    local name, realm = UnitFullName(unit)
+    local name = addon:NormalizeName(UnitFullName(unit))
     if not name then return end
 
-    local fullName = addon:BuildFullName(name, realm)
-    local normalized = addon:NormalizeName(fullName)
     local _, class = UnitClass(unit)
 
-    roster[normalized] = {
-        name = fullName,
-        normalizedName = normalized,
+    roster[name] = {
+        name = name,
+        normalizedName = name,
         rank = 0,
         class = class,
         role = GetPublicAssignedRole(unit),
         subgroup = 1,
-        online = UnitIsUnit(unit, "player") or UnitIsConnected(unit),
+        online = unit == "player" or UnitIsConnected(unit),
         unitToken = unit,
     }
 end
@@ -421,27 +484,47 @@ function addon:GetRaidLeaderName()
     return nil
 end
 
-function addon:GetImportedRosterEntry(name)
-    local normalized = self:NormalizeName(name)
-    if not normalized then return nil end
+-- Older character-specific imports omitted the owner's realm. Build a
+-- qualified view without changing the saved import when the character logs in.
+function addon:RefreshImportedRoster()
+    self.importedRoster = {}
+    self.importedByName = {}
 
-    for _, entry in ipairs(self.db.char.importedRoster or {}) do
-        if self:NormalizeName(entry.normalizedName) == normalized then
-            return entry
-        end
+    -- A shared import has no owner. Do not give it to the first character
+    -- that opens the profile or infer that character's realm for its names.
+    local shared = self.db.profile.importedRoster
+    if shared and next(shared) and not next(self.db.char.importedRoster) then
+        self:Print(
+            "Reimport your old shared roster on this character to restore player realms."
+        )
+
+        return
     end
 
-    return nil
+    for _, entry in ipairs(self.db.char.importedRoster) do
+        local name = self:NormalizeName(entry.normalizedName)
+        if name then
+            local member = entry
+            if name ~= entry.normalizedName then
+                member = CopyTable(entry)
+                member.normalizedName = name
+            end
+
+            table.insert(self.importedRoster, member)
+            self.importedByName[name] = self.importedByName[name] or member
+        end
+    end
+end
+
+function addon:GetImportedRosterEntry(name)
+    return self.importedByName[name]
 end
 
 function addon:AddUnitToSet(set, unit)
     if not UnitExists(unit) then return end
 
-    local name, realm = UnitFullName(unit)
-    if not name then return end
-
-    local fullName = self:BuildFullName(name, realm)
-    set[self:NormalizeName(fullName)] = true
+    local name = self:NormalizeName(UnitFullName(unit))
+    if name then set[name] = true end
 end
 
 function addon:BuildCurrentGroupSet()
@@ -451,8 +534,8 @@ function addon:BuildCurrentGroupSet()
 
     if IsInRaid() then
         for i = 1, 40 do
-            local name = GetRaidRosterInfo(i)
-            if name then grouped[self:NormalizeName(name)] = true end
+            local name = self:GetRaidMemberInfo(i)
+            if name then grouped[name] = true end
         end
     elseif IsInGroup() then
         for i = 1, 4 do
@@ -466,7 +549,12 @@ end
 function addon:FormatNameList(names)
     if not names or #names == 0 then return "" end
 
-    return table.concat(names, ", ")
+    local labels = {}
+    for i, name in ipairs(names) do
+        labels[i] = self:GetDisplayName(name)
+    end
+
+    return table.concat(labels, ", ")
 end
 
 function addon:GetLeadershipIconTextureForRank(rank)
@@ -600,8 +688,6 @@ end
 -- e.g. "~TANK-WARRIOR", "~RANGED-SHAMAN"
 --------------------------------------------------------------------------------
 
-local TEMPLATE_PREFIX = "~"
-
 function addon:EncodeTemplate(class, role)
     return TEMPLATE_PREFIX .. role .. "-" .. class
 end
@@ -619,6 +705,24 @@ end
 -- Grid slot data access
 --------------------------------------------------------------------------------
 
+-- Shared layouts saved before realms were required have no owner realm.
+-- Keep those labels visible for replacement, never infer one from the viewer.
+function addon:IsUnqualifiedName(text)
+    return text ~= ""
+        and text:sub(1, 1) ~= TEMPLATE_PREFIX
+        and not text:find("-", 1, true)
+end
+
+local function ReadSavedSlot(text)
+    if type(text) ~= "string" then return "" end
+
+    if text:sub(1, 1) == TEMPLATE_PREFIX or not text:find("-", 1, true) then
+        return text
+    end
+
+    return addon:NormalizeName(text) or ""
+end
+
 function addon:GetSlotText(slotIndex)
     local slot = self.slots[slotIndex]
     if slot then return slot.playerName or "" end
@@ -626,14 +730,14 @@ function addon:GetSlotText(slotIndex)
     -- The window creates its slots on first open, but invites can run earlier.
     local state = self.db.profile.gridState
 
-    return state and state[slotIndex] or ""
+    return ReadSavedSlot(state and state[slotIndex])
 end
 
 function addon:SetSlotText(slotIndex, text)
     local slot = self.slots[slotIndex]
     if not slot then return end
 
-    slot.playerName = text or ""
+    slot.playerName = ReadSavedSlot(text)
 end
 
 function addon:IsSlotTemplate(slotIndex)
@@ -655,11 +759,7 @@ function addon:EnsureRaidLeaderSlotOne(showMessage)
     if not leaderName then return false end
 
     for slotIndex = 1, 40 do
-        if
-            self:IsSlotPlayer(slotIndex)
-            and self:NormalizeName(self:GetSlotText(slotIndex))
-                == leaderName
-        then
+        if self:GetSlotText(slotIndex) == leaderName then
             local groupStart = math.floor((slotIndex - 1) / 5) * 5 + 1
             if slotIndex == groupStart then return false end
 
@@ -690,7 +790,26 @@ end
 function addon:IsSlotPlayer(slotIndex)
     local text = self:GetSlotText(slotIndex)
 
-    return text ~= "" and text:sub(1, 1) ~= TEMPLATE_PREFIX
+    return text:sub(1, 1) ~= TEMPLATE_PREFIX and text:find("-", 1, true) ~= nil
+end
+
+function addon:CheckGridRealms(silent)
+    for i = 1, 40 do
+        local text = self:GetSlotText(i)
+        if self:IsUnqualifiedName(text) then
+            if not silent then
+                self:Print(
+                    "Missing realm for "
+                        .. text
+                        .. ". Replace names marked (?) with Name-Realm or drag players onto those slots."
+                )
+            end
+
+            return false
+        end
+    end
+
+    return true
 end
 
 -- Get all 40 slot texts as a table (templates encoded as strings)
@@ -706,8 +825,7 @@ end
 -- Load a layout's slot data into the grid
 function addon:LoadLayoutToGrid(layout)
     for i = 1, 40 do
-        local text = layout.slots and layout.slots[i] or ""
-        self:SetSlotText(i, text)
+        self:SetSlotText(i, layout.slots and layout.slots[i])
     end
 
     self:RefreshAllSlots()
@@ -717,8 +835,9 @@ function addon:LoadLayoutToGrid(layout)
 end
 
 -- Save current grid state to the selected layout
-function addon:SaveToSelectedLayout()
+function addon:SaveToSelectedLayout(silent)
     if not self.selectedLayout then return false end
+    if not self:CheckGridRealms(silent) then return false end
 
     self.selectedLayout.slots = self:GetGridState()
     self.selectedLayout.time = time()
@@ -729,14 +848,15 @@ end
 -- Auto-save if enabled and a layout is selected
 function addon:TryAutoSave()
     if self.autoSave and self.selectedLayout then
-        self:SaveToSelectedLayout()
+        self:SaveToSelectedLayout(true)
     end
 
     self:PersistGridState()
     self:RefreshLayoutHeader()
 end
 
--- Persist the current grid to saved variables so it survives reloads
+-- Preserve unresolved labels during repairs so reloads cannot restore the
+-- previous team. They are never treated as player slots or exported.
 function addon:PersistGridState()
     self.db.profile.gridState = self:GetGridState()
 end
@@ -747,7 +867,7 @@ function addon:RestoreGridState()
     if not state then return end
 
     for i = 1, 40 do
-        self:SetSlotText(i, state[i] or "")
+        self:SetSlotText(i, state[i])
     end
 
     self:RefreshLayoutHeader()
@@ -773,7 +893,12 @@ end
 
 -- Add a name to the first empty grid slot (skips template slots)
 function addon:AddNameToGrid(name)
-    if not name or name == "" then return end
+    name = self:NormalizeName(name)
+    if not name then
+        self:Print("Enter a player name or Name-Realm.")
+
+        return
+    end
 
     for i = 1, 40 do
         if self:IsSlotEmpty(i) then
@@ -856,21 +981,21 @@ local ROLE_ORDER = { "TANK", "MELEE", "RANGED", "HEALER" }
 local function ClassifyItem(item, roster)
     local template = addon:DecodeTemplate(item)
     if template then return template.role end
+    if addon:IsUnqualifiedName(item) then
+        return addon.ClassSpecRoles:GetDefaultCombatRole()
+    end
 
-    local normalized = addon:NormalizeName(item)
-
-    return addon:GetCombatRole(roster[normalized], normalized)
+    return addon:GetCombatRole(roster[item], item)
 end
 
 local function GetItemClass(item, roster)
     local template = addon:DecodeTemplate(item)
     if template then return template.class end
 
-    local normalized = addon:NormalizeName(item)
-    local member = roster[normalized]
+    local member = roster[item]
     if member and member.class then return member.class end
 
-    local imported = addon:GetImportedRosterEntry(normalized)
+    local imported = addon:GetImportedRosterEntry(item)
 
     return imported and imported.class or "UNKNOWN"
 end

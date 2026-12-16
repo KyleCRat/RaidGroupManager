@@ -8,6 +8,7 @@ A World of Warcraft addon for organizing and applying raid group layouts. Design
 - 8-group grid (40 slots) with drag-and-drop support
 - Apply uses all 8 groups, including bench groups outside the instance's active raid size
 - Swap players between slots, drag from unassigned panels, or type names manually
+- Enter `Name-Realm` for players on other realms. A name entered without a realm uses your current realm. Hover over a player to see their full name.
 - Right-click any slot to clear it
 - Raid leader and raid assistant icons display directly on placed raid members
 - Offline raid and party members show a disconnect icon while keeping their class colors
@@ -27,6 +28,8 @@ A World of Warcraft addon for organizing and applying raid group layouts. Design
 - Clear the board without deleting the selected layout
 - Selected layouts persist across reloads, with an optional Auto-save mode for grid changes
 - Import/export layouts in multiple formats: paired columns, horizontal, vertical, or encoded strings
+- Layouts and exports keep each player's realm across characters. When importing a layout, RGM shows which realm it will use for any names missing one.
+- Older saved slots marked `(?)` have no recorded realm. Drag the correct player onto each marked slot before saving, exporting, applying, or inviting from the grid.
 - Preset layouts included for common mythic and heroic compositions
 
 ### Smart Group Splitting
@@ -59,7 +62,8 @@ Four browsing modes via tab bar:
 - Import your guild roster from [wowutils](https://wowutils.com) JSON exports
 - Extracts each member's main and alt characters with class and role information
 - Optionally groups characters under compact member-name headings in the order defined by the export
-- Imported roster persists across sessions
+- Each character keeps its own imported roster and saved assistant choices
+- If you still have an old shared roster, reimport it on the character that uses it. RGM cannot tell which character originally imported it.
 - Drag roster members directly into grid slots
 - Mark imported roster members who should receive assistant when you invite or lead the raid
 - Built-in import popup includes the Wowutils roster export steps and a copyable URL

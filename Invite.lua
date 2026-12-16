@@ -1,18 +1,13 @@
 local addon = LibStub("AceAddon-3.0"):GetAddon("RaidGroupManager")
 
 local function AddUniqueName(names, seen, name)
-    if not name or name == "" then return end
+    if seen[name] then return end
 
-    local normalized = addon:NormalizeName(name)
-    if not normalized or seen[normalized] then return end
-
-    seen[normalized] = true
-    table.insert(names, normalized)
+    seen[name] = true
+    table.insert(names, name)
 end
 
 local function SetOnlineStatus(status, name, isOnline)
-    if not name or name == "" then return end
-
     local normalized = addon:NormalizeName(name)
     if not normalized then return end
 
@@ -445,9 +440,8 @@ end
 function addon:GetRosterInviteNames()
     local names = {}
     local seen = {}
-    local roster = self.db.char.importedRoster or {}
 
-    for _, entry in ipairs(roster) do
+    for _, entry in ipairs(self.importedRoster) do
         AddUniqueName(names, seen, entry.normalizedName)
     end
 
@@ -558,6 +552,8 @@ function addon:InviteNamesToGroup(names, sourceLabel)
 end
 
 local function InviteAssignedMembers()
+    if not addon:CheckGridRealms() then return end
+
     addon:InviteNamesToGroup(
         addon:GetAssignedInviteNames(),
         "assigned group members"

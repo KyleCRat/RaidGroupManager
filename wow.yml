@@ -1,11 +1,17 @@
 # Reviewed WoW and embedded-library globals; member signatures are not modeled.
 base: lua51
 globals:
+    C_AutoComplete:
+        any: true
     C_ClassColor:
+        any: true
+    C_EncodingUtil:
         any: true
     C_FriendList:
         any: true
     C_GuildInfo:
+        any: true
+    C_Intl:
         any: true
     C_PartyInfo:
         any: true

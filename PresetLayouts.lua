@@ -12,7 +12,7 @@ local addon = LibStub("AceAddon-3.0"):GetAddon("RaidGroupManager")
 --
 -- Values:
 --   ""                    = empty slot
---   "PlayerName"          = a specific player
+--   "PlayerName-Realm"    = a specific player
 --   "~ROLE-CLASS"         = class+role template  (e.g. "~TANK-WARRIOR")
 --   "~ROLE-ANY"           = generic role template (e.g. "~TANK-ANY")
 --

@@ -317,6 +317,13 @@ end
 local function GetSlotTooltipLines(slot)
     if slot.playerName == "" then return nil end
 
+    if addon:IsUnqualifiedName(slot.playerName) then
+        return {
+            "This saved name is missing its realm.",
+            "Drag the correct player here or right-click and add Name-Realm.",
+        }
+    end
+
     local template = addon:DecodeTemplate(slot.playerName)
     if template then
         return {
@@ -326,6 +333,7 @@ local function GetSlotTooltipLines(slot)
     end
 
     local lines = {
+        slot.playerName,
         "Drag to move or swap.",
         "Right-click to remove from the board.",
     }
@@ -404,11 +412,7 @@ local function CreateSlotFrame(parent, slotIndex)
             addon:CaptureDragCursorOffset(self)
         end
 
-        if
-            button == "MiddleButton"
-            and self.playerName ~= ""
-            and not addon:DecodeTemplate(self.playerName)
-        then
+        if button == "MiddleButton" and addon:IsSlotPlayer(self.slotIndex) then
             addon:ToggleRaidAssist(self.playerName)
         end
 
@@ -489,6 +493,9 @@ function addon:ClearDragState()
 end
 
 function addon:DropNameOnSlot(slotIndex, name)
+    name = self:NormalizeName(name)
+    if not name then return end
+
     self:SetSlotText(slotIndex, name)
     self:RefreshSlot(slotIndex)
     self:RefreshUnassigned()
@@ -510,9 +517,9 @@ function addon:RefreshSlot(slotIndex, roster)
     local roleIcon = slot.roleIcon
     local template = self:DecodeTemplate(text)
     local member
-    if text ~= "" and not template then
+    if self:IsSlotPlayer(slotIndex) then
         roster = roster or self:GetGroupDisplayRoster()
-        member = roster[self:NormalizeName(text)]
+        member = roster[text]
     end
 
     local isOffline = member ~= nil and not member.online
@@ -603,7 +610,11 @@ function addon:RefreshSlot(slotIndex, roster)
     end
 
     -- Player slot
-    slot.nameText:SetText(text)
+    if self:IsUnqualifiedName(text) then
+        slot.nameText:SetText(text .. " (?)")
+    else
+        slot.nameText:SetText(self:GetDisplayName(text))
+    end
 
     if member then
         self:SetLeadershipIconState(

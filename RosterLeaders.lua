@@ -14,9 +14,8 @@ local function BuildNameSet(names)
     local count = 0
 
     for _, name in ipairs(names or {}) do
-        local normalized = addon:NormalizeName(name)
-        if normalized and normalized ~= "" and not set[normalized] then
-            set[normalized] = true
+        if not set[name] then
+            set[name] = true
             count = count + 1
         end
     end
@@ -38,14 +37,9 @@ local function BuildAssistPromotionNames(leaderNames, queue, canPromoteAssists)
     local seen = {}
 
     for _, name in ipairs(leaderNames) do
-        local normalized = addon:NormalizeName(name)
-        if
-            normalized
-            and not seen[normalized]
-            and (grouped[normalized] or queued[normalized])
-        then
-            seen[normalized] = true
-            table.insert(names, normalized)
+        if not seen[name] and (grouped[name] or queued[name]) then
+            seen[name] = true
+            table.insert(names, name)
         end
     end
 
@@ -55,14 +49,9 @@ end
 local function FindRaidMemberByName(name)
     if not IsInRaid() then return nil end
 
-    local normalizedName = addon:NormalizeName(name)
-    if not normalizedName then return nil end
-
     for i = 1, 40 do
-        local rosterName, rank = GetRaidRosterInfo(i)
-        if rosterName and addon:NormalizeName(rosterName) == normalizedName then
-            return rosterName, rank
-        end
+        local rosterName, rank = addon:GetRaidMemberInfo(i)
+        if rosterName == name then return rosterName, rank end
     end
 end
 
@@ -158,23 +147,29 @@ local function QueueAssistPromotions(names)
 end
 
 function addon:GetRosterLeaderStore()
-    self.db.char.rosterLeaders = self.db.char.rosterLeaders or {}
-
     return self.db.char.rosterLeaders
 end
 
 function addon:IsRosterLeader(name)
-    local normalized = self:NormalizeName(name)
-    if not normalized then return false end
+    if not name then return false end
 
-    return self:GetRosterLeaderStore()[normalized] == true
+    local store = self:GetRosterLeaderStore()
+    if store[name] then return true end
+
+    -- Old assistant keys are local to this character, never to a shared layout.
+    local short, realm = name:match("^([^-]+)%-(.+)$")
+
+    return realm == self:GetPlayerRealm() and store[short] == true
 end
 
 function addon:GetRosterLeaderNames()
     local names = {}
 
     for name, enabled in pairs(self:GetRosterLeaderStore()) do
-        if enabled then table.insert(names, name) end
+        if enabled then
+            local normalized = self:NormalizeName(name)
+            if normalized then table.insert(names, normalized) end
+        end
     end
 
     table.sort(names)
@@ -186,11 +181,10 @@ function addon:SetRosterLeader(name, isLeader)
     local normalized = self:NormalizeName(name)
     if not normalized then return nil end
 
-    if isLeader then
-        self:GetRosterLeaderStore()[normalized] = true
-    else
-        self:GetRosterLeaderStore()[normalized] = nil
-    end
+    local store = self:GetRosterLeaderStore()
+    local short, realm = normalized:match("^([^-]+)%-(.+)$")
+    if realm == self:GetPlayerRealm() then store[short] = nil end
+    store[normalized] = isLeader or nil
 
     return normalized
 end
@@ -212,7 +206,7 @@ function addon:ToggleRosterLeader(name)
     self:Print(
         (isLeader and "Enabled" or "Disabled")
             .. " automatic assistant promotion for "
-            .. normalized
+            .. self:GetDisplayName(normalized)
             .. "."
     )
 
@@ -316,17 +310,16 @@ function addon:ToggleRaidAssist(name)
         return
     end
 
-    local normalized = self:NormalizeName(raidName)
     -- Remember this live choice before its roster update arrives.
-    knownRaidMembers[normalized] = true
-    CancelPendingAssistPromotion(normalized)
+    knownRaidMembers[raidName] = true
+    CancelPendingAssistPromotion(raidName)
 
     if rank == 1 then
         C_PartyInfo.DemoteAssistant(raidName, true)
-        self:Print("Demoted Assist: " .. normalized)
+        self:Print("Demoted Assist: " .. self:GetDisplayName(raidName))
     else
         C_PartyInfo.PromoteToAssistant(raidName, true)
-        self:Print("Promoted Assist: " .. normalized)
+        self:Print("Promoted Assist: " .. self:GetDisplayName(raidName))
     end
 end
 
@@ -339,25 +332,24 @@ function addon:PromotePendingRosterAssists()
     local promoted = {}
 
     for i = 1, 40 do
-        local rosterName, rank = GetRaidRosterInfo(i)
-        local normalized = rosterName and self:NormalizeName(rosterName)
+        local name, rank = self:GetRaidMemberInfo(i)
 
-        if normalized and assistState.pending[normalized] then
+        if name and assistState.pending[name] then
             if
                 rank == 0
                 and not everyoneIsAssistant
-                and not assistState.requested[normalized]
+                and not assistState.requested[name]
             then
-                C_PartyInfo.PromoteToAssistant(rosterName, true)
-                assistState.requested[normalized] = true
+                C_PartyInfo.PromoteToAssistant(name, true)
+                assistState.requested[name] = true
             end
 
             if rank == 1 or rank == 2 or everyoneIsAssistant then
-                if rank == 1 and assistState.requested[normalized] then
-                    table.insert(promoted, normalized)
+                if rank == 1 and assistState.requested[name] then
+                    table.insert(promoted, name)
                 end
 
-                assistState.pending[normalized] = nil
+                assistState.pending[name] = nil
                 assistState.count = assistState.count - 1
             end
         end
@@ -397,7 +389,7 @@ function addon:OnRosterLeaderStatusChanged(name, isLeader)
     if isLeader then
         if rank == 0 then
             C_PartyInfo.PromoteToAssistant(raidName, true)
-            self:Print("Promoted Assist: " .. self:NormalizeName(raidName))
+            self:Print("Promoted Assist: " .. self:GetDisplayName(raidName))
         end
 
         return
@@ -405,7 +397,7 @@ function addon:OnRosterLeaderStatusChanged(name, isLeader)
 
     if rank == 1 then
         C_PartyInfo.DemoteAssistant(raidName, true)
-        self:Print("Demoted Assist: " .. self:NormalizeName(raidName))
+        self:Print("Demoted Assist: " .. self:GetDisplayName(raidName))
     end
 end
 
@@ -424,16 +416,15 @@ local function UpdateRosterLeaderAssists()
     -- Only new members or a new leadership tenure trigger promotion.
     -- Rank-only updates must not undo deliberate live demotions.
     for i = 1, 40 do
-        local name, rank = GetRaidRosterInfo(i)
-        local normalized = name and addon:NormalizeName(name)
-        if normalized and rank ~= nil then
-            members[normalized] = true
+        local name, rank = addon:GetRaidMemberInfo(i)
+        if name and rank ~= nil then
+            members[name] = true
             if
-                not knownRaidMembers[normalized]
+                not knownRaidMembers[name]
                 and rank == 0
-                and addon:IsRosterLeader(normalized)
+                and addon:IsRosterLeader(name)
             then
-                names[#names + 1] = normalized
+                names[#names + 1] = name
             end
         end
     end

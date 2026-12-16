@@ -46,194 +46,13 @@ local COLOR_BLACK = { r = 0, g = 0, b = 0, a = 1 }
 local COLOR_LIST_HEADER = { r = 0.6, g = 0.6, b = 0.6, a = 1 }
 
 --------------------------------------------------------------------------------
--- Minimal JSON parser for wowutils roster imports
---------------------------------------------------------------------------------
-
-local function ParseJSON(text)
-    local pos = 1
-    local len = #text
-
-    local function skip()
-        while pos <= len do
-            local b = text:byte(pos)
-            if b == 32 or b == 9 or b == 10 or b == 13 then
-                pos = pos + 1
-            else
-                break
-            end
-        end
-    end
-
-    local function expect(ch)
-        skip()
-        if text:byte(pos) ~= ch then
-            error("JSON: expected '" .. string.char(ch) .. "' at " .. pos)
-        end
-
-        pos = pos + 1
-    end
-
-    local parseValue
-
-    local function parseString()
-        expect(34)
-        local parts = {}
-
-        while pos <= len do
-            local b = text:byte(pos)
-
-            if b == 34 then
-                pos = pos + 1
-
-                return table.concat(parts)
-            end
-
-            if b == 92 then
-                pos = pos + 1
-                local esc = text:byte(pos)
-                if esc == 110 then
-                    table.insert(parts, "\n")
-                elseif esc == 116 then
-                    table.insert(parts, "\t")
-                elseif esc == 114 then
-                    table.insert(parts, "\r")
-                elseif esc == 117 then
-                    pos = pos + 5
-                else
-                    table.insert(parts, string.char(esc))
-                    pos = pos + 1
-                end
-            else
-                table.insert(parts, text:sub(pos, pos))
-                pos = pos + 1
-            end
-        end
-    end
-
-    local function parseNumber()
-        local start = pos
-        if text:byte(pos) == 45 then pos = pos + 1 end
-
-        while pos <= len and text:byte(pos) >= 48 and text:byte(pos) <= 57 do
-            pos = pos + 1
-        end
-
-        if pos <= len and text:byte(pos) == 46 then
-            pos = pos + 1
-
-            while
-                pos <= len
-                and text:byte(pos) >= 48
-                and text:byte(pos) <= 57
-            do
-                pos = pos + 1
-            end
-        end
-
-        return tonumber(text:sub(start, pos - 1))
-    end
-
-    local function parseArray()
-        expect(91)
-        local arr = {}
-        skip()
-
-        if text:byte(pos) == 93 then
-            pos = pos + 1
-
-            return arr
-        end
-
-        while true do
-            table.insert(arr, parseValue())
-            skip()
-
-            if text:byte(pos) == 44 then
-                pos = pos + 1
-            else
-                break
-            end
-        end
-
-        expect(93)
-
-        return arr
-    end
-
-    local function parseObject()
-        expect(123)
-        local obj = {}
-        skip()
-
-        if text:byte(pos) == 125 then
-            pos = pos + 1
-
-            return obj
-        end
-
-        while true do
-            local key = parseString()
-            expect(58)
-            obj[key] = parseValue()
-            skip()
-
-            if text:byte(pos) == 44 then
-                pos = pos + 1
-            else
-                break
-            end
-        end
-
-        expect(125)
-
-        return obj
-    end
-
-    parseValue = function()
-        skip()
-        local b = text:byte(pos)
-
-        if b == 34 then
-            return parseString()
-        elseif b == 123 then
-            return parseObject()
-        elseif b == 91 then
-            return parseArray()
-        elseif b == 116 then
-            pos = pos + 4
-            return true
-        elseif b == 102 then
-            pos = pos + 5
-            return false
-        elseif b == 110 then
-            pos = pos + 4
-            return nil
-        else
-            return parseNumber()
-        end
-    end
-
-    return parseValue()
-end
-
---------------------------------------------------------------------------------
 -- Wowutils roster parsing
 --------------------------------------------------------------------------------
 
 local ClassSpecRoles = addon.ClassSpecRoles
 
-local function GetCharacterID(char)
-    if not char or not char.name or not char.realm then return nil end
-
-    local normalizedRealm = addon:NormalizeRealm(char.realm)
-    if not normalizedRealm then return nil end
-
-    return char.name:lower() .. "-" .. normalizedRealm:lower()
-end
-
-local function ShouldImportCharacter(member, char)
-    local charId = GetCharacterID(char)
-    if not charId then return false end
+local function ShouldImportCharacter(member, name)
+    local charId = C_Intl.ToLower(name) or name:lower()
 
     local statuses = member.characterStatuses
     if type(statuses) == "table" then
@@ -246,28 +65,23 @@ local function ShouldImportCharacter(member, char)
 end
 
 local function ParseWowUtilsRoster(jsonText, groupByMember)
-    local ok, data = pcall(ParseJSON, jsonText)
+    -- Decode escaped Unicode in names, realms and character status keys alike.
+    local ok, data = pcall(C_EncodingUtil.DeserializeJSON, jsonText)
     if not ok or type(data) ~= "table" or type(data.members) ~= "table" then
         return nil
     end
 
     local roster = {}
-    local playerRealm = addon:GetPlayerRealm()
-
     for memberIndex, member in ipairs(data.members) do
+        if type(member) ~= "table" then return nil end
+
         if type(member.characters) == "table" then
             for _, char in ipairs(member.characters) do
-                if ShouldImportCharacter(member, char) then
-                    local normalizedRealm = addon:NormalizeRealm(char.realm)
-                    local name = char.name:sub(1, 1):upper() .. char.name:sub(2)
+                if type(char) ~= "table" then return nil end
 
-                    if
-                        normalizedRealm
-                        and normalizedRealm:lower() ~= playerRealm:lower()
-                    then
-                        name = name .. "-" .. normalizedRealm
-                    end
-
+                local realm = addon:NormalizeRealm(char.realm)
+                local name = realm and addon:NormalizeName(char.name, realm)
+                if name and ShouldImportCharacter(member, name) then
                     local classToken = ClassSpecRoles:GetClassTokenFromName(
                         char.playerClass
                     ) or "UNKNOWN"
@@ -299,7 +113,7 @@ local function GetEntryRowTooltipLines(row)
 
     if not row.playerName then return nil end
 
-    local lines = { "Drag this player onto the board." }
+    local lines = { row.playerName, "Drag this player onto the board." }
     local leadershipLines
 
     if addon.unassignedMode == MODE_RAID then
@@ -597,12 +411,12 @@ function addon:CreateUnassignedPanel(parent)
     -- Name input field + Add button at the bottom
     local addEditBox = CreateFrame("EditBox", nil, parent)
     addEditBox:SetMaxLetters(40)
-    addon.StyleEditBox(addEditBox, "Character name")
+    addon.StyleEditBox(addEditBox, "Name or Name-Realm")
 
     addEditBox:SetScript("OnEnterPressed", function(self)
         local name = strtrim(self:GetText())
         if name ~= "" then
-            addon:AddNameToGrid(addon:NormalizeName(name))
+            addon:AddNameToGrid(name)
             self:SetText("")
         end
     end)
@@ -620,7 +434,7 @@ function addon:CreateUnassignedPanel(parent)
     addBtn:SetScript("OnClick", function()
         local name = strtrim(addEditBox:GetText())
         if name ~= "" then
-            addon:AddNameToGrid(addon:NormalizeName(name))
+            addon:AddNameToGrid(name)
             addEditBox:SetText("")
         end
     end)
@@ -766,17 +580,15 @@ function addon:GetUnassignedGuildMembers()
     for i = 1, numGuild do
         local name, rankName, rankIndex, level, _, _, _, _, _, _, classFile =
             GetGuildRosterInfo(i)
-        if name and level >= playerLevel then
-            local normalized = self:NormalizeName(name)
-            if not assigned[normalized] then
-                table.insert(unassigned, {
-                    normalizedName = normalized,
-                    class = classFile,
-                    role = "NONE",
-                    rankName = rankName,
-                    rankIndex = rankIndex,
-                })
-            end
+        local normalized = self:NormalizeName(name)
+        if normalized and level >= playerLevel and not assigned[normalized] then
+            table.insert(unassigned, {
+                normalizedName = normalized,
+                class = classFile,
+                role = "NONE",
+                rankName = rankName,
+                rankIndex = rankIndex,
+            })
         end
     end
 
@@ -855,7 +667,8 @@ function addon:RefreshUnassigned(roster)
                 displayOrder[#displayOrder + 1] = header
             end
 
-            local displayName = entry.displayName or entry.normalizedName
+            local displayName = entry.displayName
+                or self:GetDisplayName(entry.normalizedName)
             row.nameText:SetText(displayName)
             row.playerName = entry.normalizedName
             row.template = nil
@@ -984,7 +797,7 @@ function addon:UpdateRosterImportButton()
 end
 
 local function SetRosterEntryRow(row, entry)
-    row.nameText:SetText(entry.normalizedName)
+    row.nameText:SetText(addon:GetDisplayName(entry.normalizedName))
     row.playerName = entry.normalizedName
     row.template = nil
     SetRowLeaderState(row, addon:IsRosterLeader(entry.normalizedName))
@@ -1019,20 +832,15 @@ local function GetRosterMemberName(entry)
         return entry.displayName
     end
 
-    return entry.normalizedName
+    return addon:GetDisplayName(entry.normalizedName)
 end
 
 function addon:RefreshUnassignedRosterMode()
-    local roster = self.db.char.importedRoster or {}
     local groupByMember = self.db.char.importedRosterGroupByMember == true
-    local assigned = {}
-
-    for i = 1, 40 do
-        if self:IsSlotPlayer(i) then assigned[self:GetSlotText(i)] = true end
-    end
+    local assigned = GetAssignedPlayerNames()
 
     local entries = {}
-    for _, entry in ipairs(roster) do
+    for _, entry in ipairs(self.importedRoster) do
         if not assigned[entry.normalizedName] then
             table.insert(entries, entry)
         end
@@ -1383,10 +1191,19 @@ function addon:DoRosterImport()
 
         return
     end
+    if #roster == 0 then
+        self:Print(
+            "No main or alt characters with realms found. Roster unchanged."
+        )
+
+        return
+    end
 
     self.db.char.importedRoster = roster
     self.db.char.importedRosterGroupByMember = groupByMember
+    self:RefreshImportedRoster()
     self:Print("Imported " .. #roster .. " roster characters.")
+    self:RefreshAllSlots()
     self:RefreshUnassigned()
 
     if self.rosterImportFrame then self.rosterImportFrame:Hide() end

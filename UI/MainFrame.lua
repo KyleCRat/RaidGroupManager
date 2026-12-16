@@ -636,12 +636,12 @@ function addon:LoadCurrentRoster()
     end
 
     for i = 1, 40 do
-        local name, _, subgroup = GetRaidRosterInfo(i)
+        local name, _, subgroup = self:GetRaidMemberInfo(i)
         if name and subgroup then
             local pos = groupCounts[subgroup] + 1
             if pos <= 5 then
                 local slotIndex = (subgroup - 1) * 5 + pos
-                self:SetSlotText(slotIndex, self:NormalizeName(name))
+                self:SetSlotText(slotIndex, name)
                 groupCounts[subgroup] = pos
             end
         end

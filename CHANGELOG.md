@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- RGM now keeps each player's realm in layouts, roster imports, exports, invites, assistant choices, and spec lookups. Older layout names missing a realm show `(?)`. Drag the correct players onto those slots before saving, exporting, applying, or inviting from the grid.
+- WowUtils imports preserve escaped characters in names and realms. If you still have a shared roster from before per-character imports, reimport it on the intended character.
+
 ## [12.1.7-19] - 2026-12-07
 
 ### Added

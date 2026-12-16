@@ -638,6 +638,8 @@ function addon:PromptDeleteLayout(layoutIndex)
 end
 
 function addon:SaveCurrentLayoutAs(name)
+    if not self:CheckGridRealms() then return end
+
     local layout, reason = self:CreateLayoutRecord(name, self:GetGridState())
     if not layout then
         self:ReportLayoutCreationError(name, reason)

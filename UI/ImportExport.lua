@@ -112,7 +112,7 @@ local function TryImportEncoded(text)
 
     local result = {}
     for i = 1, 40 do
-        result[i] = slots[i] or ""
+        result[i] = ImportName(slots[i])
     end
 
     return result
@@ -277,6 +277,8 @@ end
 -- Export window
 
 function addon:ShowExportWindow()
+    if not self:CheckGridRealms() then return end
+
     if self.exportFrame then
         self.exportFrame:Show()
         self:UpdateExportText()
@@ -374,6 +376,11 @@ end
 
 function addon:UpdateExportText()
     if not self.exportEditBox then return end
+    if not self:CheckGridRealms() then
+        self.exportEditBox:SetText("")
+
+        return
+    end
 
     local slots = self:GetGridState()
     local text
@@ -442,7 +449,7 @@ end
 
 -- Import prompt for naming
 StaticPopupDialogs["RGM_IMPORT_LAYOUT"] = {
-    text = "Enter a name for the imported layout:",
+    text = "Enter a name for the imported layout.%s",
     button1 = "Save",
     button2 = "Cancel",
     hasEditBox = true,
@@ -480,8 +487,35 @@ function addon:DoImport()
         return
     end
 
+    local realmHint = ""
+    for index = 1, 40 do
+        local value = slots[index]
+        if type(value) ~= "string" then
+            self:Print("Invalid layout entry in slot " .. index .. ".")
+
+            return
+        end
+
+        if value ~= "" and not self:DecodeTemplate(value) then
+            if self:IsUnqualifiedName(value) and realmHint == "" then
+                realmHint = "\nNames without a realm will use "
+                    .. self:GetPlayerRealm()
+                    .. "."
+            end
+
+            local name = self:NormalizeName(value)
+            if not name then
+                self:Print("Invalid player name in slot " .. index .. ".")
+
+                return
+            end
+
+            slots[index] = name
+        end
+    end
+
     self.pendingImportSlots = slots
-    StaticPopup_Show("RGM_IMPORT_LAYOUT")
+    StaticPopup_Show("RGM_IMPORT_LAYOUT", realmHint)
 end
 
 function addon:FinishImport(name)

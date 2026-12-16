@@ -38,10 +38,12 @@ function addon:DisbandRaid()
     if not CanDisbandRaid() then return end
 
     for index = 40, 1, -1 do
-        local unit = "raid" .. index
-        local name = GetRaidRosterInfo(index)
-        if name and not UnitIsUnit(unit, "player") then
-            C_PartyInfo.UninviteUnit(name, nil, true)
+        local name = self:GetRaidMemberInfo(index)
+        if name then
+            local isPlayer = UnitIsUnit("raid" .. index, "player")
+            if not issecretvalue(isPlayer) and not isPlayer then
+                C_PartyInfo.UninviteUnit(name, nil, true)
+            end
         end
     end
 end

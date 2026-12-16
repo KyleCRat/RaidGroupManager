@@ -86,9 +86,8 @@ local function ResolveRole(member, name)
         if role then return role, source, detail end
     end
 
-    local normalized =
-        addon:NormalizeName(member and member.normalizedName or name)
-    local specID = RoleDetection.cache[normalized]
+    name = member and member.normalizedName or name
+    local specID = RoleDetection.cache[name]
     local specSource = "3: cached inspected spec"
     if member and IsPlayerUnit(member.unitToken) then
         specID = GetPlayerSpecID()
@@ -103,7 +102,7 @@ local function ResolveRole(member, name)
         if role then return role, "4: live stat heuristic", detail end
     end
 
-    local imported = addon:GetImportedRosterEntry(normalized)
+    local imported = addon:GetImportedRosterEntry(name)
     if imported and imported.role then
         return imported.role, "5: imported roster"
     end
@@ -118,7 +117,7 @@ end
 local function DebugRoleDecision(member, name, role, source, detail)
     if not addon.debugMode then return end
 
-    name = addon:NormalizeName(member and member.normalizedName or name)
+    name = member and member.normalizedName or name
     if not name or RoleDetection.specChangeTimers[name] then return end
 
     local previous = RoleDetection.debugRoles[name]
@@ -232,7 +231,7 @@ function RoleDetection:QueueDisplayRefresh(name)
                 addon:RefreshAllSlots(roster)
             else
                 for i = 1, 40 do
-                    local nameInSlot = addon:NormalizeName(addon:GetSlotText(i))
+                    local nameInSlot = addon:GetSlotText(i)
                     if self.changedNames[nameInSlot] then
                         addon:RefreshSlot(i, roster)
                     end
@@ -378,10 +377,9 @@ end
 function RoleDetection:OnSpecChanged(unit)
     if issecretvalue(unit) or not unit then return end
 
-    local name, realm = UnitFullName(unit)
-    if issecretvalue(name) or issecretvalue(realm) or not name then return end
+    local name = addon:NormalizeName(UnitFullName(unit))
+    if not name then return end
 
-    name = addon:NormalizeName(addon:BuildFullName(name, realm))
     if IsPlayerUnit(unit) then
         self:UpdateRoster()
         self:QueueDisplayRefresh()

@@ -23,17 +23,16 @@ local function BuildRaidState()
     end
 
     for i = 1, 40 do
-        local name, rank, subgroup = GetRaidRosterInfo(i)
+        local name, rank, subgroup = addon:GetRaidMemberInfo(i)
         if name then
             groupCounts[subgroup] = groupCounts[subgroup] + 1
-            local normalized = addon:NormalizeName(name)
-            state[normalized] = {
+            state[name] = {
                 raidIndex = i,
                 rank = rank,
                 currentGroup = subgroup,
                 currentPosition = groupCounts[subgroup],
                 name = name,
-                normalizedName = normalized,
+                normalizedName = name,
             }
         end
     end
@@ -49,11 +48,10 @@ local function BuildDesiredState()
 
     addon:ForEachGroupSlot(APPLY_GROUPS, function(slotIndex, group, pos)
         if addon:IsSlotPlayer(slotIndex) then
-            local text = addon:GetSlotText(slotIndex)
-            local normalized = addon:NormalizeName(text)
-            if not seen[normalized] then
-                seen[normalized] = true
-                desired[normalized] = {
+            local name = addon:GetSlotText(slotIndex)
+            if not seen[name] then
+                seen[name] = true
+                desired[name] = {
                     desiredGroup = group,
                     desiredPosition = pos,
                 }
@@ -274,7 +272,7 @@ local function AnyoneInCombat()
     for i = 1, 40 do
         local unit = "raid" .. i
         if UnitExists(unit) and UnitAffectingCombat(unit) then
-            local name = GetRaidRosterInfo(i)
+            local name = addon:GetRaidMemberInfo(i)
             table.insert(combatants, name or ("raid" .. i))
         end
     end
@@ -1350,6 +1348,8 @@ function addon:StartApply()
 
         return
     end
+
+    if not self:CheckGridRealms() then return end
 
     local inCombat, combatants = AnyoneInCombat()
     if inCombat then

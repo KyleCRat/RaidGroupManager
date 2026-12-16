@@ -34,11 +34,17 @@ A World of Warcraft addon for organizing and applying raid group layouts. Design
 
 ### Repair Missing Realms
 
-Open `/changelog` and select **Raid Group Manager**, or go to **Settings > AddOns > Raid Group Manager**. Names marked `(?)` are missing a realm. Choose the realm of the character you used to create the layouts. You can type part of the realm name and click a match or use the arrow keys and Enter. If you created the layouts on Stormrage and are now playing on Illidan, choose **Stormrage** and click **Repair All Layouts**.
+Names marked `(?)` are missing a realm. **Repair All Layouts** adds one realm to every marked name in the current profile's saved layouts and on the current board. Players who already have a realm keep it.
 
-Your current realm is first and selected by default. Realms where you've used RGM on other characters come next. The rest are alphabetical, combining a bundled list for your region with WoW's suggestions and realms found in RGM's saved data. Selecting a realm alone leaves your layouts unchanged.
+If the marked players are from **different realms**, open each affected layout, drag the correct players onto their `(?)` slots, and save the layout.
 
-The button fills every missing realm in this profile's saved layouts and current board. Players who already have a realm keep it. If the missing names span several realms, drag the right players onto the marked slots individually instead.
+If the marked players share **one realm**, you can repair them together.
+
+1. Open `/changelog` and select **Raid Group Manager**, or go to **Settings > AddOns > Raid Group Manager**.
+2. Choose the realm of the character you used to create the layouts. If you created them on Stormrage and now play on Illidan, choose **Stormrage**. Type part of the realm name and click a match or use the arrow keys and Enter.
+3. Check the selected realm, then click **Repair All Layouts**. Selecting a realm alone leaves your layouts unchanged.
+
+Your current realm is first and selected by default. Realms where you've used RGM on other characters come next. The rest are alphabetical, combining a bundled list for your region with WoW's suggestions and realms found in RGM's saved data.
 
 ### Smart Group Splitting
 - **Split Odd/Even**: Distribute players across odd and even active raid groups
